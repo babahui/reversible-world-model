@@ -1,0 +1,170 @@
+{
+  "data": {
+    "dataset": "MODUS-CC12M",
+    "revision": "ec25d4a100c57f8ce74263a012543d61a7ba5580",
+    "train_n": 2000000,
+    "val_n": 2000,
+    "test_n": 2000,
+    "nyuv2_n": 654,
+    "holdout_sha256": "6494c79a3bd91700fc27591a8843287c8ed58579cb1b9480bf9a18a428b372c8",
+    "nyuv2_ids_sha256": "88a531049f3f21175368e4797d1cc40c2ded0aaf03a87f1d14a1a929e6ad7e6d",
+    "selection_seed": 1729,
+    "required": [
+      "rgb",
+      "depth",
+      "normal"
+    ],
+    "exclude_before_sampling": [
+      "holdout_uid",
+      "matching_normalized_rgb_sha256",
+      "nyuv2_matching_rgb_sha256",
+      "quarantined_near_matches"
+    ],
+    "audit": [
+      "uid",
+      "canonical_rgb_sha256",
+      "shard_row",
+      "pHash_hamming_le_4_candidates"
+    ],
+    "stats_fit": "train_only",
+    "size": 384,
+    "random_augmentation": false,
+    "hash_quarantine_radius": 4
+  },
+  "model": {
+    "base": "SD3.5 Medium official",
+    "trainable": "all MMDiT parameters + new projections/embeddings",
+    "lora": false,
+    "vae": "frozen SD3.5, mode",
+    "text": "cached empty",
+    "dino": false,
+    "latent": [
+      16,
+      48,
+      48
+    ],
+    "slot_order": [
+      "target_at_t1",
+      "source_at_t0"
+    ],
+    "edges": [
+      "D_to_R",
+      "N_to_R",
+      "N_to_D"
+    ],
+    "edge_condition": "shared across forward and reverse, pooled embedding",
+    "patch": 2,
+    "sd_time": "1000*(1-t)"
+  },
+  "objective": {
+    "name": "linear_flow_matching",
+    "start": "[independent_noise0,source]",
+    "end": "[target,independent_noise1]",
+    "t": "uniform(0,1)",
+    "loss": "mean squared error across both slots",
+    "auxiliary_losses": []
+  },
+  "training": {
+    "gpus": 4,
+    "hardware": "H100, planning assumption 80 GB per GPU",
+    "strategy": "FSDP",
+    "seed": 43,
+    "global_batch": 128,
+    "microbatch_per_gpu": 4,
+    "accumulation": 8,
+    "epochs": 3,
+    "steps_epoch": 15625,
+    "optimizer_steps": 46875,
+    "pair_rule": "(permuted_manifest_index + epoch_zero_based) % 3",
+    "shuffle": "seed 43+epoch",
+    "optimizer": "AdamW",
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "weight_decay": 0.01,
+    "grad_clip": 1.0,
+    "backbone_lr": 1e-05,
+    "new_param_lr": 5e-05,
+    "schedule": "linear warmup then cosine to 10% of peak",
+    "warmup": 1000,
+    "ema": 0.9999,
+    "checkpoint_interval": 2500
+  },
+  "evaluation": {
+    "sampler": "Euler",
+    "fixed_noise_seed": 4444,
+    "directions": [
+      "DR",
+      "RD",
+      "NR",
+      "RN",
+      "ND",
+      "DN"
+    ],
+    "quick_val_steps": [
+      500,
+      2000,
+      5000,
+      10000,
+      20000,
+      25000,
+      30000,
+      35000,
+      40000,
+      45000
+    ],
+    "quick_val_n": 256,
+    "full_val_steps": [
+      15625,
+      31250,
+      46875
+    ],
+    "primary_checkpoint": "EMA at 46875",
+    "primary_nfe": 4,
+    "additional_val_nfe": [
+      16,
+      32
+    ],
+    "additional_val_n": 256,
+    "scoring_resolution": 224,
+    "visual_resolution": 384,
+    "final_tests_only": [
+      "cc12m_test",
+      "nyuv2_test"
+    ],
+    "metrics": {
+      "RGB": [
+        "LPIPS",
+        "PSNR",
+        "SSIM",
+        "DAv2_Base_depth_correlation"
+      ],
+      "Depth_CC12M": [
+        "MAE",
+        "RMSE"
+      ],
+      "Depth_NYUv2": [
+        "aligned_delta1",
+        "aligned_AbsRel"
+      ],
+      "Normal": [
+        "mean_angle_deg",
+        "pct_below_22.5deg"
+      ],
+      "paths": [
+        "direct_vs_ref",
+        "via_predicted_depth_vs_ref",
+        "direct_vs_via_angle",
+        "full_state_roundtrip_RMSE"
+      ]
+    }
+  },
+  "architecture": {
+    "mode": "channel_concat",
+    "in_channels": 32,
+    "spatial_tokens": 576,
+    "io": "expand 16 to 32, initialize from SD3.5 as in S3"
+  },
+  "id": "S6-A"
+}
